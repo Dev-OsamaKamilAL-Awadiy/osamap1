@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>اختبار كرت الشاشة 3D — كرة الألوان الفائقة</title>
+  <style>
+    :root {
+      --bg-deep: #04050a;
+      --panel-bg: rgba(10, 14, 28, 0.68);
+      --panel-border: rgba(140, 180, 255, 0.22);
+      --text-main: #f3f7ff;
+      --text-dim: #9db0d4;
+      --accent-1: #00f0ff;
+      --accent-2: #ff2e93;
+      --accent-3: #9d4edd;
+      --accent-4: #ffb703;
+      --glow-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(0, 240, 255, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, #0d1326 0%, #050711 55%, #020307 100%);
+      color: var(--text-main);
+      font-family: "Segoe UI", Tahoma, Arial, system-ui, -apple-system, sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* طبقة خلفية CSS متحركة لإضافة عمق لوني حول المجسم */
+    .ambient-backdrop {
+      position: fixed;
+      inset: -20%;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 25% 30%, rgba(0, 240, 255, 0.12), transparent 45%),
+        radial-gradient(circle at 75% 70%, rgba(255, 46, 147, 0.12), transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(157, 78, 221, 0.10), transparent 55%);
+      filter: blur(50px);
+      animation: ambientShift 14s ease-in-out infinite alternate;
+    }
+
+    @keyframes ambientShift {
+      0% { transform: scale(1) rotate(0deg); opacity: 0.75; }
+      50% { transform: scale(1.08) rotate(6deg); opacity: 1; }
+      100% { transform: scale(1.02) rotate(-6deg); opacity: 0.8; }
+    }
+
+    #glCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #glCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* واجهة التحكم والمعلومات الزجاجية */
+    .hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: opacity 0.35s ease;
+    }
+
+    .hud.hidden-ui .panel,
+    .hud.hidden-ui .hint-pill {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      backdrop-filter: blur(16px) saturate(150%);
+      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      box-shadow: var(--glow-shadow);
+      padding: 14px 18px;
+      transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+    }
+
+    .panel:hover {
+      border-color: rgba(0, 240, 255, 0.42);
+    }
+
+    .brand-panel {
+      max-width: 410px;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .pulse-orb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, var(--accent-1), var(--accent-2), var(--accent-4), var(--accent-3), var(--accent-1));
+      box-shadow: 0 0 14px var(--accent-1);
+      animation: spinOrb 2.5s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spinOrb {
+      to { transform: rotate(360deg); }
+    }
+
+    h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      background: linear-gradient(90deg, #ffffff, #7ef9ff, #ff70b8, #ffd166);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .gpu-badge {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: #cfe4ff;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 4px 10px;
+      direction: ltr;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* لوحة المقاييس الفورية */
+    .telemetry-panel {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(76px, 1fr));
+      gap: 10px;
+      min-width: 340px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      margin-bottom: 3px;
+    }
+
+    .stat-value {
+      font-size: 1.08rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      color: #fff;
+    }
+
+    .stat-value.fps-good { color: #38f9d7; text-shadow: 0 0 10px rgba(56, 249, 215, 0.4); }
+    .stat-value.fps-mid  { color: #ffd166; text-shadow: 0 0 10px rgba(255, 209, 102, 0.4); }
+    .stat-value.fps-low  { color: #ff4d6d; text-shadow: 0 0 10px rgba(255, 77, 109, 0.4); }
+
+    /* أسفل الشاشة: لوحة التحكم */
+    .bottom-area {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .controls-panel {
+      width: min(500px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .controls-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .controls-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #e6f0ff;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-dim);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .chip-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .chip-btn.active {
+      color: #060913;
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--accent-1), #7bf1a8);
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.35);
+    }
+
+    .chip-btn.stress-extreme.active {
+      color: #fff;
+      background: linear-gradient(135deg, #ff2e93, #ff6b00);
+      box-shadow: 0 0 18px rgba(255, 46, 147, 0.5);
+    }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 14px;
+    }
+
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .control-label-row span:last-child {
+      color: #fff;
+      font-weight: 600;
+      direction: ltr;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      border: 2px solid #fff;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    .action-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .right-tools {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hint-pill {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .floating-toggle-ui {
+      pointer-events: auto;
+      background: rgba(12, 18, 36, 0.8);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: #fff;
+      border-radius: 999px;
+      padding: 8px 15px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      font-family: inherit;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+      transition: all 0.2s ease;
+    }
+
+    .floating-toggle-ui:hover {
+      background: rgba(0, 240, 255, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 7, 15, 0.92);
+      padding: 24px;
+      text-align: center;
+    }
+
+    .error-card {
+      max-width: 460px;
+      background: #10162b;
+      border: 1px solid rgba(255, 77, 109, 0.5);
+      border-radius: 18px;
+      padding: 24px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 820px) {
+      .hud { padding: 10px; }
+      .telemetry-panel {
+        width: 100%;
+        min-width: unset;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        padding: 10px;
+      }
+      .stat-value { font-size: 0.92rem; }
+      .brand-panel { width: 100%; max-width: unset; padding: 10px 14px; }
+      .controls-panel { width: 100%; padding: 12px; gap: 9px; }
+      .sliders-grid { grid-template-columns: 1fr; gap: 8px; }
+      .hint-pill { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop"></div>
+  <canvas id="glCanvas"></canvas>
+
+  <div class="hud" id="hud">
+    <div class="top-bar">
+      <div class="panel brand-panel">
+        <div class="title-row">
+          <div class="pulse-orb"></div>
+          <h1>اختبار كرت الشاشة ثلاثي الأبعاد (GPU Benchmark)</h1>
+        </div>
+        <p class="subtitle">
+          كرة طيفية عالية التضليع بتظليل WebGL2 وحقول جزيئات وإضاءة HDR Bloom فورية. اسحب بالماوس أو المس الشاشة لتدوير المجسم بحرية.
+        </p>
+        <div class="gpu-badge" id="gpuInfo">GPU: Detecting WebGL2...</div>
+      </div>
+
+      <div class="panel telemetry-panel">
+        <div class="stat-box">
+          <div class="stat-label">معدل الإطارات</div>
+          <div class="stat-value fps-good" id="fpsVal">-- FPS</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">زمن الإطار</div>
+          <div class="stat-value" id="msVal">-- ms</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">المثلثات + الجزيئات</div>
+          <div class="stat-value" id="polyVal">--</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">دقة الريندر</div>
+          <div class="stat-value" id="resVal">--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-area">
+      <div class="panel controls-panel" id="controlsPanel">
+        <div class="controls-header">
+          <span class="controls-title">إعدادات الضغط والألوان والأنيميشن</span>
+          <button class="chip-btn" id="collapseBtn" type="button">تصغير</button>
+        </div>
+
+        <div id="controlsBody" style="display:flex; flex-direction:column; gap:11px;">
+          <div>
+            <div class="control-label-row" style="margin-bottom:5px;">
+              <span>مستوى ضغط كرت الشاشة (الدقة والتفاصيل)</span>
+              <span id="stressDesc">High</span>
+            </div>
+            <div class="btn-row" id="stressGroup">
+              <button class="chip-btn" data-stress="medium" type="button">متوسط</button>
+              <button class="chip-btn active" data-stress="high" type="button">عالي</button>
+              <button class="chip-btn" data-stress="ultra" type="button">فائق Ultra</button>
+              <button class="chip-btn stress-extreme" data-stress="extreme" type="button">أقصى ضغط 4K/Extreme</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="control-label-row" style="margin-bottom:5px;">
+              <span>مضاعف الدقة (Supersampling)</span>
+              <span id="scaleLabel">Native</span>
+            </div>
+            <div class="btn-row" id="scaleGroup">
+              <button class="chip-btn" data-scale="0.75" type="button">0.75x</button>
+              <button class="chip-btn active" data-scale="1.0" type="button">1.0x طبيعي</button>
+              <button class="chip-btn" data-scale="1.5" type="button">1.5x HD+</button>
+              <button class="chip-btn" data-scale="2.0" type="button">2.0x فائق</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="control-label-row" style="margin-bottom:5px;">
+              <span>نمط الطيف اللوني</span>
+              <span>∞ Colors</span>
+            </div>
+            <div class="btn-row" id="paletteGroup">
+              <button class="chip-btn active" data-palette="0" type="button">طيف قزحي طاقي</button>
+              <button class="chip-btn" data-palette="1" type="button">بلازما سايبر</button>
+              <button class="chip-btn" data-palette="2" type="button">سوبرنوفا نارية</button>
+              <button class="chip-btn" data-palette="3" type="button">أورورا كريستال</button>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="control-item">
+              <div class="control-label-row">
+                <span>سرعة الأنيميشن</span>
+                <span id="speedVal">1.0x</span>
+              </div>
+              <input id="speedSlider" type="range" min="0" max="3" step="0.05" value="1.0" />
+            </div>
+
+            <div class="control-item">
+              <div class="control-label-row">
+                <span>قوة التموج والتشكيل</span>
+                <span id="morphVal">0.26</span>
+              </div>
+              <input id="morphSlider" type="range" min="0" max="0.65" step="0.01" value="0.26" />
+            </div>
+
+            <div class="control-item">
+              <div class="control-label-row">
+                <span>توهج الإضاءة (Bloom)</span>
+                <span id="bloomVal">1.15</span>
+              </div>
+              <input id="bloomSlider" type="range" min="0" max="2.4" step="0.05" value="1.15" />
+            </div>
+
+            <div class="control-item">
+              <div class="control-label-row">
+                <span>كثافة تشتت الألوان</span>
+                <span id="chromaVal">1.00</span>
+              </div>
+              <input id="chromaSlider" type="range" min="0.2" max="2.5" step="0.05" value="1.0" />
+            </div>
+          </div>
+
+          <div class="action-footer">
+            <div class="btn-row">
+              <button class="chip-btn active" id="autoRotateBtn" type="button">دوران تلقائي: مفعل</button>
+              <button class="chip-btn" id="wireBtn" type="button">شبكة الطاقة: معطل</button>
+              <button class="chip-btn" id="resetCamBtn" type="button">إعادة ضبط الكاميرا</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-tools">
+        <div class="hint-pill">سحب / لمس: تدوير 360° &nbsp;|&nbsp; عجلة الماوس أو إصبعين: تقريب وتبعيد</div>
+        <button class="floating-toggle-ui" id="toggleHudBtn" type="button">إخفاء الواجهة (H)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="error-overlay" id="errorOverlay">
+    <div class="error-card">
+      <h2 style="margin-bottom:10px; color:#ff4d6d;">تعذر تشغيل WebGL2</h2>
+      <p id="errorMsg" style="color:#cfd9f0; font-size:0.92rem;"></p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("glCanvas");
+      const errorOverlay = document.getElementById("errorOverlay");
+      const errorMsg = document.getElementById("errorMsg");
+
+      const gl = canvas.getContext("webgl2", {
+        antialias: false,
+        alpha: false,
+        depth: true,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: false
+      });
+
+      if (!gl) {
+        errorOverlay.style.display = "flex";
+        errorMsg.textContent = "متصفحك أو جهازك لا يدعم WebGL2 المطلوب لتشغيل اختبار كرت الشاشة ثلاثي الأبعاد.";
+        return;
+      }
+
+      // معلومات كرت الشاشة
+      const gpuInfoEl = document.getElementById("gpuInfo");
+      const debugExt = gl.getExtension("WEBGL_debug_renderer_info");
+      if (debugExt) {
+        const renderer = gl.getParameter(debugExt.UNMASKED_RENDERER_WEBGL);
+        gpuInfoEl.textContent = "GPU: " + renderer;
+        gpuInfoEl.title = renderer;
+      } else {
+        gpuInfoEl.textContent = "GPU: " + gl.getParameter(gl.RENDERER);
+      }
+
+      const hasFloatFBO = !!gl.getExtension("EXT_color_buffer_float");
+
+      // ================== إعدادات الحالة ==================
+      const STRESS_PRESETS = {
+        medium:  { subdiv: 4, particles: 12000,  octaves: 3, bloomScale: 0.5, label: "Medium" },
+        high:    { subdiv: 5, particles: 35000,  octaves: 4, bloomScale: 0.5, label: "High" },
+        ultra:   { subdiv: 6, particles: 75000,  octaves: 6, bloomScale: 0.5, label: "Ultra" },
+        extreme: { subdiv: 7, particles: 140000, octaves: 8, bloomScale: 0.5, label: "Extreme" }
+      };
+
+      const state = {
+        stress: "high",
+        resScale: 1.0,
+        palette: 0,
+        speed: 1.0,
+        morph: 0.26,
+        bloom: 1.15,
+        chroma: 1.0,
+        autoRotate: true,
+        wireframe: false,
+        // كاميرا وتدوير تفاعلي
+        rotX: 0.35,
+        rotY: 0.45,
+        velX: 0.0,
+        velY: 0.0,
+        distance: 4.15,
+        targetDistance: 4.15,
+        pointerNormX: 0,
+        pointerNormY: 0,
+        isDragging: false
+      };
+
+      // ================== دوال مساعدة لـ WebGL ==================
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const info = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error("Shader compile error:\n" + info);
+        }
+        return shader;
+      }
+
+      function createProgram(vsSource, fsSource) {
+        const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+        const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          const info = gl.getProgramInfoLog(prog);
+          gl.deleteProgram(prog);
+          throw new Error("Program link error:\n" + info);
+        }
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        return prog;
+      }
+
+      // ================== رياضيات المصفوفات ==================
+      function mat4Perspective(fovRad, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovRad * 0.5);
+        const nf = 1 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, 2 * far * near * nf, 0
+        ]);
+      }
+
+      function mat4ModelView(rotX, rotY, dist) {
+        const cx = Math.cos(rotX), sx = Math.sin(rotX);
+        const cy = Math.cos(rotY), sy = Math.sin(rotY);
+
+        // R = Rx(rotX) * Ry(rotY), translated by (0, 0, -dist)
+        return new Float32Array([
+          cy,      sx * sy,   -cx * sy,  0,
+          0,       cx,         sx,       0,
+          sy,     -sx * cy,    cx * cy,  0,
+          0,       0,         -dist,     1
+        ]);
+      }
+
+      // ================== بناء كرة Icosphere عالية الدقة ==================
+      const sphereCache = new Map();
+
+      function buildIcosphere(subdivisions) {
+        if (sphereCache.has(subdivisions)) {
+          return sphereCache.get(subdivisions);
+        }
+
+        const t = (1 + Math.sqrt(5)) / 2;
+        const rawVerts = [
+          -1,  t,  0,   1,  t,  0,  -1, -t,  0,   1, -t,  0,
+           0, -1,  t,   0,  1,  t,   0, -1, -t,   0,  1, -t,
+           t,  0, -1,   t,  0,  1,  -t,  0, -1,  -t,  0,  1
+        ];
+
+        const verts = [];
+        for (let i = 0; i < rawVerts.length; i += 3) {
+          const x = rawVerts[i], y = rawVerts[i + 1], z = rawVerts[i + 2];
+          const invLen = 1 / Math.hypot(x, y, z);
+          verts.push(x * invLen, y * invLen, z * invLen);
+        }
+
+        let indices = [
+          0,11,5,   0,5,1,    0,1,7,    0,7,10,   0,10,11,
+          1,5,9,    5,11,4,   11,10,2,  10,7,6,   7,1,8,
+          3,9,4,    3,4,2,    3,2,6,    3,6,8,    3,8,9,
+          4,9,5,    2,4,11,   6,2,10,   8,6,7,    9,8,1
+        ];
+
+        for (let s = 0; s < subdivisions; s++) {
+          const midpointCache = new Map();
+          const nextIndices = [];
+
+          const getMidpoint = (i1, i2) => {
+            const a = i1 < i2 ? i1 : i2;
+            const b = i1 < i2 ? i2 : i1;
+            const key = a * 2097152 + b;
+            const cached = midpointCache.get(key);
+            if (cached !== undefined) return cached;
+
+            const x = verts[a * 3] + verts[b * 3];
+            const y = verts[a * 3 + 1] + verts[b * 3 + 1];
+            const z = verts[a * 3 + 2] + verts[b * 3 + 2];
+            const invLen = 1 / Math.hypot(x, y, z);
+            const idx = verts.length / 3;
+            verts.push(x * invLen, y * invLen, z * invLen);
+            midpointCache.set(key, idx);
+            return idx;
+          };
+
+          for (let i = 0; i < indices.length; i += 3) {
+            const a = indices[i];
+            const b = indices[i + 1];
+            const c = indices[i + 2];
+            const ab = getMidpoint(a, b);
+            const bc = getMidpoint(b, c);
+            const ca = getMidpoint(c, a);
+            nextIndices.push(
+              a, ab, ca,
+              b, bc, ab,
+              c, ca, bc,
+              ab, bc, ca
+            );
+          }
+          indices = nextIndices;
+        }
+
+        const result = {
+          positions: new Float32Array(verts),
+          indices: new Uint32Array(indices),
+          triangleCount: indices.length / 3,
+          vertexCount: verts.length / 3
+        };
+        sphereCache.set(subdivisions, result);
+        return result;
+      }
+
+      // ================== GLSL Shaders ==================
+      const NOISE_GLSL = `
+        vec4 permute(vec4 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
+        vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+        float snoise(vec3 v) {
+          const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+          const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+          vec3 i  = floor(v + dot(v, C.yyy));
+          vec3 x0 = v - i + dot(i, C.xxx);
+          vec3 g  = step(x0.yzx, x0.xyz);
+          vec3 l  = 1.0 - g;
+          vec3 i1 = min(g.xyz, l.zxy);
+          vec3 i2 = max(g.xyz, l.zxy);
+          vec3 x1 = x0 - i1 + C.xxx;
+          vec3 x2 = x0 - i2 + C.yyy;
+          vec3 x3 = x0 - D.yyy;
+          i = mod(i, 289.0);
+          vec4 p = permute(permute(permute(
+                    i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                  + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                  + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+          float n_ = 1.0 / 7.0;
+          vec3 ns = n_ * D.wyz - D.xzx;
+          vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+          vec4 x_ = floor(j * ns.z);
+          vec4 y_ = floor(j - 7.0 * x_);
+          vec4 x = x_ * ns.x + ns.yyyy;
+          vec4 y = y_ * ns.x + ns.yyyy;
+          vec4 h = 1.0 - abs(x) - abs(y);
+          vec4 b0 = vec4(x.xy, y.xy);
+          vec4 b1 = vec4(x.zw, y.zw);
+          vec4 s0 = floor(b0) * 2.0 + 1.0;
+          vec4 s1 = floor(b1) * 2.0 + 1.0;
+          vec4 sh = -step(h, vec4(0.0));
+          vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+          vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+          vec3 p0 = vec3(a0.xy, h.x);
+          vec3 p1 = vec3(a0.zw, h.y);
+          vec3 p2 = vec3(a1.xy, h.z);
+          vec3 p3 = vec3(a1.zw, h.w);
+          vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+          p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+          vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+          m = m * m;
+          return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+        }
+      `;
+
+      // 1) شادر الكرة الطيفية عالية التفاصيل
+      const sphereVS = `#version 300 es
+        precision highp float;
+        layout(location = 0) in vec3 aPosition;
+
+        uniform mat4 uModelView;
+        uniform mat4 uProjection;
+        uniform float uTime;
+        uniform float uMorph;
+
+        out vec3 vLocalPos;
+        out vec3 vViewPos;
+        out vec3 vNormalView;
+        out float vDisp;
+
+        ${NOISE_GLSL}
+
+        float evalDisplacement(vec3 p) {
+          float n1 = snoise(p * 1.9 + vec3(uTime * 0.45, -uTime * 0.3, uTime * 0.25));
+          float n2 = snoise(p * 4.2 - vec3(uTime * 0.7, uTime * 0.5, -uTime * 0.4)) * 0.42;
+          float wave = sin(p.x * 7.0 + uTime * 1.8) * cos(p.y * 7.0 - uTime * 1.4) * sin(p.z * 7.0 + uTime * 1.1) * 0.25;
+          return (n1 + n2 + wave) * uMorph;
+        }
+
+        void main() {
+          vec3 dir = normalize(aPosition);
+          float d = evalDisplacement(dir);
+          vec3 displaced = dir * (1.08 + d);
+
+          // تقريب الاتجاه العمودي بعد التشوه للحصول على إضاءة ناعمة
+          vec3 up = abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+          vec3 tangent = normalize(cross(up, dir));
+          vec3 bitangent = cross(dir, tangent);
+          float eps = 0.02;
+          vec3 pT = normalize(dir + tangent * eps);
+          vec3 pB = normalize(dir + bitangent * eps);
+          vec3 dT = pT * (1.08 + evalDisplacement(pT)) - displaced;
+          vec3 dB = pB * (1.08 + evalDisplacement(pB)) - displaced;
+          vec3 perturbedNormal = normalize(cross(dT, dB));
+          if (dot(perturbedNormal, dir) < 0.0) perturbedNormal = -perturbedNormal;
+
+          vec4 viewPos = uModelView * vec4(displaced, 1.0);
+          vLocalPos = dir;
+          vViewPos = viewPos.xyz;
+          vNormalView = normalize(mat3(uModelView) * perturbedNormal);
+          vDisp = d;
+          gl_Position = uProjection * viewPos;
+        }
+      `;
+
+      const sphereFS = `#version 300 es
+        precision highp float;
+
+        in vec3 vLocalPos;
+        in vec3 vViewPos;
+        in vec3 vNormalView;
+        in float vDisp;
+
+        uniform float uTime;
+        uniform int uPalette;
+        uniform int uOctaves;
+        uniform float uChroma;
+        uniform float uWireframe;
+        uniform vec2 uPointer;
+
+        out vec4 fragColor;
+
+        ${NOISE_GLSL}
+
+        vec3 spectralPalette(float t, int mode) {
+          vec3 a, b, c, d;
+          if (mode == 0) {
+            // قوس قزح طيفي غني جداً
+            a = vec3(0.52, 0.50, 0.55);
+            b = vec3(0.48, 0.48, 0.45);
+            c = vec3(1.0,  1.0,  1.0);
+            d = vec3(0.00, 0.33, 0.67);
+          } else if (mode == 1) {
+            // بلازما سايبر نيون
+            a = vec3(0.50, 0.45, 0.55);
+            b = vec3(0.50, 0.50, 0.45);
+            c = vec3(1.2,  1.0,  1.4);
+            d = vec3(0.80, 0.15, 0.45);
+          } else if (mode == 2) {
+            // سوبرنوفا نارية بنفسجية ذهبية
+            a = vec3(0.55, 0.42, 0.45);
+            b = vec3(0.45, 0.45, 0.50);
+            c = vec3(1.0,  1.15, 0.85);
+            d = vec3(0.05, 0.22, 0.58);
+          } else {
+            // أورورا كريستال زمردية
+            a = vec3(0.45, 0.55, 0.58);
+            b = vec3(0.48, 0.45, 0.42);
+            c = vec3(1.0,  1.2,  1.1);
+            d = vec3(0.45, 0.12, 0.72);
+          }
+          return clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        }
+
+        float fbmDetail(vec3 p, int oct) {
+          float sum = 0.0;
+          float amp = 0.5;
+          float freq = 2.4;
+          for (int i = 0; i < 8; i++) {
+            if (i >= oct) break;
+            sum += amp * snoise(p * freq);
+            p = p.yzx * 1.15 + vec3(0.37, -0.21, 0.53);
+            freq *= 1.95;
+            amp *= 0.52;
+          }
+          return sum;
+        }
+
+        void main() {
+          vec3 N = normalize(vNormalView);
+          vec3 V = normalize(-vViewPos);
+
+          // تفصيل لوني عالي التردد على سطح الكرة
+          float detail = fbmDetail(vLocalPos + vec3(uTime * 0.12, -uTime * 0.09, uTime * 0.07), uOctaves);
+          float swirl  = fbmDetail(vLocalPos * 1.6 + vec3(detail * 0.9, uTime * 0.18, -uTime * 0.14), max(2, uOctaves / 2));
+
+          // تعديل العمودي بالاضطراب الدقيق لإبراز التفاصيل المجسمة
+          vec3 dpdx = dFdx(vViewPos);
+          vec3 dpdy = dFdy(vViewPos);
+          float ddx = dFdx(detail);
+          float ddy = dFdy(detail);
+          vec3 r1 = cross(dpdy, N);
+          vec3 r2 = cross(N, dpdx);
+          float det = dot(dpdx, r1);
+          if (abs(det) > 1e-6) {
+            vec3 surfGrad = sign(det) * (ddx * r1 + ddy * r2);
+            N = normalize(abs(det) * N - surfGrad * 0.35);
+          }
+
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+          // تشتت طيفي (كمية ألوان هائلة)
+          float phaseBase = detail * 0.85 * uChroma
+                          + swirl * 0.65 * uChroma
+                          + vDisp * 2.2
+                          + fresnel * 0.85 * uChroma
+                          + uTime * 0.14;
+
+          vec3 colR = spectralPalette(phaseBase - 0.055 * uChroma, uPalette);
+          vec3 colG = spectralPalette(phaseBase, uPalette);
+          vec3 colB = spectralPalette(phaseBase + 0.055 * uChroma, uPalette);
+          vec3 baseAlbedo = vec3(colR.r, colG.g, colB.b);
+
+          // إضافة طبقات لونية ثانوية متداخلة
+          vec3 irid = spectralPalette(phaseBase * 1.6 + dot(N, V) * 0.7, uPalette);
+          vec3 surfaceCol = mix(baseAlbedo, irid, fresnel * 0.68);
+
+          // إضاءة متعددة المصادر تدور حول المجسم + ضوء يتبع المؤشر
+          vec3 lightDirs[4];
+          vec3 lightCols[4];
+          lightDirs[0] = normalize(vec3(cos(uTime * 0.9), sin(uTime * 0.6), 0.9));
+          lightCols[0] = vec3(0.2, 0.95, 1.2) * 1.15;
+
+          lightDirs[1] = normalize(vec3(-sin(uTime * 0.7), cos(uTime * 0.8), 0.75));
+          lightCols[1] = vec3(1.25, 0.25, 0.75) * 1.1;
+
+          lightDirs[2] = normalize(vec3(sin(uTime * 0.5), -0.9, cos(uTime * 0.5) + 0.4));
+          lightCols[2] = vec3(1.15, 0.85, 0.2) * 0.95;
+
+          lightDirs[3] = normalize(vec3(uPointer.x * 1.8, uPointer.y * 1.8, 1.0));
+          lightCols[3] = vec3(0.85, 0.6, 1.35) * 1.1;
+
+          vec3 lit = surfaceCol * 0.22;
+          for (int i = 0; i < 4; i++) {
+            vec3 L = lightDirs[i];
+            vec3 H = normalize(L + V);
+            float diff = max(dot(N, L), 0.0);
+            float spec = pow(max(dot(N, H), 0.0), 42.0);
+            lit += surfaceCol * lightCols[i] * diff * 0.55;
+            lit += mix(lightCols[i], irid, 0.4) * spec * 0.95;
+          }
+
+          // توهج الحواف والنتوءات
+          vec3 rimColor = spectralPalette(phaseBase + 0.45 + fresnel, uPalette);
+          lit += rimColor * fresnel * 1.75;
+          lit += surfaceCol * max(vDisp, 0.0) * 1.6;
+
+          // شبكة طاقة اختيارية عالية الدقة على الكرة
+          if (uWireframe > 0.5) {
+            float lon = atan(vLocalPos.z, vLocalPos.x) * 18.0;
+            float lat = asin(clamp(vLocalPos.y, -1.0, 1.0)) * 36.0;
+            vec2 grid = abs(fract(vec2(lon, lat) / 3.14159265) - 0.5);
+            float line = 1.0 - smoothstep(0.0, 0.055, min(grid.x, grid.y));
+            vec3 wireCol = spectralPalette(uTime * 0.3 + length(vLocalPos.xy), uPalette) * 2.2;
+            lit = mix(lit, wireCol, line * 0.82);
+          }
+
+          fragColor = vec4(lit, 1.0);
+        }
+      `;
+
+      // 2) شادر الغلاف الجوي المضيء حول الكرة (Aurora Halo)
+      const haloVS = `#version 300 es
+        precision highp float;
+        layout(location = 0) in vec3 aPosition;
+        uniform mat4 uModelView;
+        uniform mat4 uProjection;
+        out vec3 vNormalView;
+        out vec3 vViewPos;
+        out vec3 vLocal;
+        void main() {
+          vec3 p = normalize(aPosition) * 1.62;
+          vec4 vp = uModelView * vec4(p, 1.0);
+          vViewPos = vp.xyz;
+          vNormalView = normalize(mat3(uModelView) * normalize(aPosition));
+          vLocal = normalize(aPosition);
+          gl_Position = uProjection * vp;
+        }
+      `;
+
+      const haloFS = `#version 300 es
+        precision highp float;
+        in vec3 vNormalView;
+        in vec3 vViewPos;
+        in vec3 vLocal;
+        uniform float uTime;
+        uniform int uPalette;
+        out vec4 fragColor;
+
+        vec3 pal(float t, int mode) {
+          vec3 d = mode == 0 ? vec3(0.0, 0.33, 0.67) :
+                   mode == 1 ? vec3(0.8, 0.15, 0.45) :
+                   mode == 2 ? vec3(0.05, 0.22, 0.58) :
+                               vec3(0.45, 0.12, 0.72);
+          return 0.5 + 0.5 * cos(6.2831853 * (t + d));
+        }
+
+        void main() {
+          vec3 N = normalize(vNormalView);
+          vec3 V = normalize(-vViewPos);
+          float ndotv = abs(dot(N, V));
+          float aura = pow(1.0 - ndotv, 4.2) * smoothstep(0.0, 0.35, ndotv);
+          float wave = 0.65 + 0.35 * sin(vLocal.y * 8.0 - uTime * 2.0 + vLocal.x * 6.0);
+          vec3 col = pal(uTime * 0.15 + vLocal.y * 0.4 + vLocal.x * 0.3, uPalette);
+          fragColor = vec4(col * aura * wave * 1.4, 1.0);
+        }
+      `;
+
+      // 3) شادر الجزيئات المدارية عالية الكثافة (GPU Particle Nebula)
+      const particleVS = `#version 300 es
+        precision highp float;
+        layout(location = 0) in vec4 aSeed; // x: angle, y: radius, z: inclination, w: speed/phase
+
+        uniform mat4 uModelView;
+        uniform mat4 uProjection;
+        uniform float uTime;
+        uniform float uPixelRatio;
+
+        out float vHue;
+        out float vAlpha;
+
+        void main() {
+          float angle = aSeed.x + uTime * aSeed.w * 0.55;
+          float r = aSeed.y + sin(uTime * 1.4 + aSeed.x * 3.0) * 0.12;
+          float inc = aSeed.z + cos(uTime * 0.6 + aSeed.x) * 0.18;
+
+          // مدار ثلاثي الأبعاد ملتوي
+          float ca = cos(angle), sa = sin(angle);
+          float ci = cos(inc),   si = sin(inc);
+          vec3 pos = vec3(
+            r * ca,
+            r * sa * si + sin(angle * 3.0 + uTime) * 0.16,
+            r * sa * ci
+          );
+
+          // دوران محوري إضافي ليشكل مجرة ألوان محيطة بالكرة
+          float tilt = aSeed.w * 1.7;
+          float ct = cos(tilt), st = sin(tilt);
+          pos.xy = mat2(ct, -st, st, ct) * pos.xy;
+
+          vec4 viewPos = uModelView * vec4(pos, 1.0);
+          gl_Position = uProjection * viewPos;
+
+          float dist = max(-viewPos.z, 0.5);
+          gl_PointSize = clamp((10.5 * uPixelRatio) / dist, 1.2, 16.0);
+
+          vHue = fract(aSeed.x / 6.2831853 + uTime * 0.08 + aSeed.w * 0.3);
+          vAlpha = clamp(1.15 - (dist * 0.08), 0.25, 1.0);
+        }
+      `;
+
+      const particleFS = `#version 300 es
+        precision highp float;
+        in float vHue;
+        in float vAlpha;
+        uniform int uPalette;
+        out vec4 fragColor;
+
+        vec3 pal(float t, int mode) {
+          vec3 d = mode == 0 ? vec3(0.0, 0.33, 0.67) :
+                   mode == 1 ? vec3(0.8, 0.15, 0.45) :
+                   mode == 2 ? vec3(0.05, 0.22, 0.58) :
+                               vec3(0.45, 0.12, 0.72);
+          return 0.55 + 0.45 * cos(6.2831853 * (t + d));
+        }
+
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          float d = dot(c, c);
+          if (d > 0.25) discard;
+          float glow = exp(-d * 18.0);
+          vec3 col = pal(vHue, uPalette) * 1.8;
+          fragColor = vec4(col * glow * vAlpha, 1.0);
+        }
+      `;
+
+      // 4) شادرات Post-Processing (Bloom Blur + ACES ToneMapping + Chromatic Aberration)
+      const quadVS = `#version 300 es
+        precision highp float;
+        out vec2 vUv;
+        void main() {
+          vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+          vUv = pos;
+          gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
+        }
+      `;
+
+      const brightFS = `#version 300 es
+        precision highp float;
+        in vec2 vUv;
+        uniform sampler2D uScene;
+        out vec4 fragColor;
+        void main() {
+          vec3 col = texture(uScene, vUv).rgb;
+          float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          float weight = smoothstep(0.62, 1.5, lum);
+          fragColor = vec4(col * weight, 1.0);
+        }
+      `;
+
+      const blurFS = `#version 300 es
+        precision highp float;
+        in vec2 vUv;
+        uniform sampler2D uTex;
+        uniform vec2 uDir;
+        out vec4 fragColor;
+        void main() {
+          float weights[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+          vec3 res = texture(uTex, vUv).rgb * weights[0];
+          for (int i = 1; i < 5; i++) {
+            vec2 off = uDir * float(i);
+            res += texture(uTex, vUv + off).rgb * weights[i];
+            res += texture(uTex, vUv - off).rgb * weights[i];
+          }
+          fragColor = vec4(res, 1.0);
+        }
+      `;
+
+      const compositeFS = `#version 300 es
+        precision highp float;
+        in vec2 vUv;
+        uniform sampler2D uScene;
+        uniform sampler2D uBloom;
+        uniform float uBloomStrength;
+        uniform float uChroma;
+        uniform float uTime;
+        out vec4 fragColor;
+
+        vec3 aces(vec3 x) {
+          float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+        }
+
+        void main() {
+          vec2 dir = vUv - 0.5;
+          float dist = length(dir);
+          vec2 caOffset = dir * dist * 0.0085 * uChroma;
+
+          float r = texture(uScene, vUv + caOffset).r;
+          float g = texture(uScene, vUv).g;
+          float b = texture(uScene, vUv - caOffset).b;
+          vec3 sceneCol = vec3(r, g, b);
+
+          vec3 bloomCol = texture(uBloom, vUv).rgb;
+          vec3 hdr = sceneCol + bloomCol * uBloomStrength;
+
+          // خلفية فضائية غنية خلف الكرة
+          vec3 bg = vec3(0.012, 0.016, 0.035) + 0.015 * vec3(
+            0.5 + 0.5 * sin(uTime * 0.25 + vUv.x * 3.0),
+            0.3 + 0.4 * cos(uTime * 0.2 + vUv.y * 3.0),
+            0.7
+          ) * (1.0 - smoothstep(0.0, 0.85, dist));
+
+          hdr += bg * exp(-dot(sceneCol, vec3(1.0)) * 3.0);
+
+          // Vignette ناعم
+          hdr *= 1.0 - smoothstep(0.48, 1.05, dist) * 0.35;
+
+          vec3 ldr = pow(aces(hdr), vec3(1.0 / 2.2));
+          fragColor = vec4(ldr, 1.0);
+        }
+      `;
+
+      // ================== تجميع البرامج ==================
+      const sphereProg = createProgram(sphereVS, sphereFS);
+      const haloProg = createProgram(haloVS, haloFS);
+      const particleProg = createProgram(particleVS, particleFS);
+      const brightProg = createProgram(quadVS, brightFS);
+      const blurProg = createProgram(quadVS, blurFS);
+      const compositeProg = createProgram(quadVS, compositeFS);
+
+      // VAO فارغ لرسم Fullscreen Triangle عبر gl_VertexID
+      const emptyVAO = gl.createVertexArray();
+
+      // ================== VAO الكرة والغلاف ==================
+      let sphereVAO = gl.createVertexArray();
+      let sphereVBO = gl.createBuffer();
+      let sphereEBO = gl.createBuffer();
+      let sphereIndexCount = 0;
+      let sphereTriangleCount = 0;
+
+      function uploadSphere(subdivisions) {
+        const geo = buildIcosphere(subdivisions);
+        gl.bindVertexArray(sphereVAO);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, sphereVBO);
+        gl.bufferData(gl.ARRAY_BUFFER, geo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sphereEBO);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.indices, gl.STATIC_DRAW);
+
+        gl.bindVertexArray(null);
+        sphereIndexCount = geo.indices.length;
+        sphereTriangleCount = geo.triangleCount;
+      }
+
+      // ================== VAO الجزيئات ==================
+      let particleVAO = gl.createVertexArray();
+      let particleVBO = gl.createBuffer();
+      let particleCount = 0;
+
+      function uploadParticles(count) {
+        const data = new Float32Array(count * 4);
+        for (let i = 0; i < count; i++) {
+          const i4 = i * 4;
+          data[i4 + 0] = Math.random() * Math.PI * 2;
+          data[i4 + 1] = 1.65 + Math.pow(Math.random(), 0.7) * 2.1;
+          data[i4 + 2] = (Math.random() - 0.5) * 1.4;
+          data[i4 + 3] = (0.35 + Math.random() * 1.15) * (Math.random() < 0.5 ? 1 : -1);
+        }
+        gl.bindVertexArray(particleVAO);
+        gl.bindBuffer(gl.ARRAY_BUFFER, particleVBO);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+        gl.bindVertexArray(null);
+        particleCount = count;
+      }
+
+      // ================== Framebuffers للـ HDR & Bloom ==================
+      const fboState = {
+        width: 1,
+        height: 1,
+        bloomW: 1,
+        bloomH: 1,
+        sceneFBO: null,
+        sceneTex: null,
+        depthRB: null,
+        pingFBO: null,
+        pingTex: null,
+        pongFBO: null,
+        pongTex: null
+      };
+
+      function createColorTexture(w, h) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        if (hasFloatFBO) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return tex;
+      }
+
+      function rebuildFBOs(w, h) {
+        // تنظيف القديم
+        [fboState.sceneFBO, fboState.pingFBO, fboState.pongFBO].forEach(f => f && gl.deleteFramebuffer(f));
+        [fboState.sceneTex, fboState.pingTex, fboState.pongTex].forEach(t => t && gl.deleteTexture(t));
+        if (fboState.depthRB) gl.deleteRenderbuffer(fboState.depthRB);
+
+        fboState.width = w;
+        fboState.height = h;
+        fboState.bloomW = Math.max(2, Math.floor(w * 0.5));
+        fboState.bloomH = Math.max(2, Math.floor(h * 0.5));
+
+        // Scene FBO
+        fboState.sceneFBO = gl.createFramebuffer();
+        fboState.sceneTex = createColorTexture(w, h);
+        fboState.depthRB = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, fboState.depthRB);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.sceneFBO);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboState.sceneTex, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fboState.depthRB);
+
+        // Bloom Ping-Pong FBOs
+        fboState.pingFBO = gl.createFramebuffer();
+        fboState.pingTex = createColorTexture(fboState.bloomW, fboState.bloomH);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.pingFBO);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboState.pingTex, 0);
+
+        fboState.pongFBO = gl.createFramebuffer();
+        fboState.pongTex = createColorTexture(fboState.bloomW, fboState.bloomH);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.pongFBO);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboState.pongTex, 0);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+        const targetW = Math.max(2, Math.floor(window.innerWidth * dpr * state.resScale));
+        const targetH = Math.max(2, Math.floor(window.innerHeight * dpr * state.resScale));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+          rebuildFBOs(targetW, targetH);
+          document.getElementById("resVal").textContent = `${targetW}×${targetH}`;
+        }
+      }
+
+      // ================== تفاعل الماوس واللمس ==================
+      const activePointers = new Map();
+      let lastPinchDist = null;
+
+      function getPinchDistance() {
+        const pts = Array.from(activePointers.values());
+        if (pts.length < 2) return null;
+        return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          state.isDragging = true;
+          state.velX = 0;
+          state.velY = 0;
+        } else if (activePointers.size === 2) {
+          lastPinchDist = getPinchDistance();
+        }
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        state.pointerNormX = (e.clientX / window.innerWidth) * 2 - 1;
+        state.pointerNormY = -((e.clientY / window.innerHeight) * 2 - 1);
+
+        const prev = activePointers.get(e.pointerId);
+        if (!prev) return;
+
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          const sens = 0.0065;
+          state.rotY += dx * sens;
+          state.rotX += dy * sens;
+          state.rotX = Math.max(-1.48, Math.min(1.48, state.rotX));
+          state.velY = dx * sens * 0.85;
+          state.velX = dy * sens * 0.85;
+        } else if (activePointers.size === 2) {
+          const newDist = getPinchDistance();
+          if (lastPinchDist !== null && newDist !== null) {
+            const delta = (lastPinchDist - newDist) * 0.012;
+            state.targetDistance = Math.max(2.1, Math.min(8.5, state.targetDistance + delta));
+          }
+          lastPinchDist = newDist;
+        }
+      });
+
+      function endPointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = null;
+        if (activePointers.size === 0) state.isDragging = false;
+      }
+
+      canvas.addEventListener("pointerup", endPointer);
+      canvas.addEventListener("pointercancel", endPointer);
+
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        state.targetDistance = Math.max(2.1, Math.min(8.5, state.targetDistance + e.deltaY * 0.0025));
+      }, { passive: false });
+
+      // ================== ربط عناصر الواجهة ==================
+      const polyValEl = document.getElementById("polyVal");
+      const stressDescEl = document.getElementById("stressDesc");
+
+      function applyStressPreset(key) {
+        state.stress = key;
+        const cfg = STRESS_PRESETS[key];
+        uploadSphere(cfg.subdiv);
+        uploadParticles(cfg.particles);
+        stressDescEl.textContent = cfg.label;
+        const total = sphereTriangleCount + particleCount;
+        polyValEl.textContent = total >= 1000 ? `${(total / 1000).toFixed(1)}K` : String(total);
+      }
+
+      document.querySelectorAll("#stressGroup .chip-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#stressGroup .chip-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          applyStressPreset(btn.dataset.stress);
+        });
+      });
+
+      document.querySelectorAll("#scaleGroup .chip-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#scaleGroup .chip-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.resScale = parseFloat(btn.dataset.scale);
+          document.getElementById("scaleLabel").textContent = btn.dataset.scale + "x";
+          resizeCanvas();
+        });
+      });
+
+      document.querySelectorAll("#paletteGroup .chip-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#paletteGroup .chip-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.palette = parseInt(btn.dataset.palette, 10);
+        });
+      });
+
+      const speedSlider = document.getElementById("speedSlider");
+      const morphSlider = document.getElementById("morphSlider");
+      const bloomSlider = document.getElementById("bloomSlider");
+      const chromaSlider = document.getElementById("chromaSlider");
+
+      speedSlider.addEventListener("input", () => {
+        state.speed = parseFloat(speedSlider.value);
+        document.getElementById("speedVal").textContent = state.speed.toFixed(2) + "x";
+      });
+      morphSlider.addEventListener("input", () => {
+        state.morph = parseFloat(morphSlider.value);
+        document.getElementById("morphVal").textContent = state.morph.toFixed(2);
+      });
+      bloomSlider.addEventListener("input", () => {
+        state.bloom = parseFloat(bloomSlider.value);
+        document.getElementById("bloomVal").textContent = state.bloom.toFixed(2);
+      });
+      chromaSlider.addEventListener("input", () => {
+        state.chroma = parseFloat(chromaSlider.value);
+        document.getElementById("chromaVal").textContent = state.chroma.toFixed(2);
+      });
+
+      const autoRotateBtn = document.getElementById("autoRotateBtn");
+      autoRotateBtn.addEventListener("click", () => {
+        state.autoRotate = !state.autoRotate;
+        autoRotateBtn.classList.toggle("active", state.autoRotate);
+        autoRotateBtn.textContent = `دوران تلقائي: ${state.autoRotate ? "مفعل" : "متوقف"}`;
+      });
+
+      const wireBtn = document.getElementById("wireBtn");
+      wireBtn.addEventListener("click", () => {
+        state.wireframe = !state.wireframe;
+        wireBtn.classList.toggle("active", state.wireframe);
+        wireBtn.textContent = `شبكة الطاقة: ${state.wireframe ? "مفعل" : "معطل"}`;
+      });
+
+      document.getElementById("resetCamBtn").addEventListener("click", () => {
+        state.rotX = 0.35;
+        state.rotY = 0.45;
+        state.velX = 0;
+        state.velY = 0;
+        state.targetDistance = 4.15;
+      });
+
+      const controlsBody = document.getElementById("controlsBody");
+      const collapseBtn = document.getElementById("collapseBtn");
+      let isCollapsed = false;
+      collapseBtn.addEventListener("click", () => {
+        isCollapsed = !isCollapsed;
+        controlsBody.style.display = isCollapsed ? "none" : "flex";
+        collapseBtn.textContent = isCollapsed ? "توسيع" : "تصغير";
+      });
+
+      const hud = document.getElementById("hud");
+      const toggleHudBtn = document.getElementById("toggleHudBtn");
+      function toggleHUD() {
+        const hidden = hud.classList.toggle("hidden-ui");
+        toggleHudBtn.textContent = hidden ? "إظهار الواجهة (H)" : "إخفاء الواجهة (H)";
+      }
+      toggleHudBtn.addEventListener("click", toggleHUD);
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "h" || e.key === "H" || e.key === "ا") toggleHUD();
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      // ================== التهيئة الأولى ==================
+      applyStressPreset("high");
+      resizeCanvas();
+
+      // ================== حلقة الريندر وحساب FPS ==================
+      const fpsValEl = document.getElementById("fpsVal");
+      const msValEl = document.getElementById("msVal");
+
+      let lastTime = performance.now();
+      let animTime = 0;
+      let frameCount = 0;
+      let fpsTimer = 0;
+
+      // Uniform locations cache
+      const uSphere = {
+        mv: gl.getUniformLocation(sphereProg, "uModelView"),
+        proj: gl.getUniformLocation(sphereProg, "uProjection"),
+        time: gl.getUniformLocation(sphereProg, "uTime"),
+        morph: gl.getUniformLocation(sphereProg, "uMorph"),
+        palette: gl.getUniformLocation(sphereProg, "uPalette"),
+        octaves: gl.getUniformLocation(sphereProg, "uOctaves"),
+        chroma: gl.getUniformLocation(sphereProg, "uChroma"),
+        wire: gl.getUniformLocation(sphereProg, "uWireframe"),
+        pointer: gl.getUniformLocation(sphereProg, "uPointer")
+      };
+
+      const uHalo = {
+        mv: gl.getUniformLocation(haloProg, "uModelView"),
+        proj: gl.getUniformLocation(haloProg, "uProjection"),
+        time: gl.getUniformLocation(haloProg, "uTime"),
+        palette: gl.getUniformLocation(haloProg, "uPalette")
+      };
+
+      const uPart = {
+        mv: gl.getUniformLocation(particleProg, "uModelView"),
+        proj: gl.getUniformLocation(particleProg, "uProjection"),
+        time: gl.getUniformLocation(particleProg, "uTime"),
+        dpr: gl.getUniformLocation(particleProg, "uPixelRatio"),
+        palette: gl.getUniformLocation(particleProg, "uPalette")
+      };
+
+      const uBrightScene = gl.getUniformLocation(brightProg, "uScene");
+      const uBlurTex = gl.getUniformLocation(blurProg, "uTex");
+      const uBlurDir = gl.getUniformLocation(blurProg, "uDir");
+      const uComp = {
+        scene: gl.getUniformLocation(compositeProg, "uScene"),
+        bloom: gl.getUniformLocation(compositeProg, "uBloom"),
+        strength: gl.getUniformLocation(compositeProg, "uBloomStrength"),
+        chroma: gl.getUniformLocation(compositeProg, "uChroma"),
+        time: gl.getUniformLocation(compositeProg, "uTime")
+      };
+
+      function render(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.1);
+        lastTime = now;
+        animTime += dt * state.speed;
+
+        // تحديث FPS
+        frameCount++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.4) {
+          const fps = Math.round(frameCount / fpsTimer);
+          const ms = ((fpsTimer / frameCount) * 1000).toFixed(1);
+          fpsValEl.textContent = `${fps} FPS`;
+          msValEl.textContent = `${ms} ms`;
+          fpsValEl.className = "stat-value " + (fps >= 50 ? "fps-good" : fps >= 28 ? "fps-mid" : "fps-low");
+          frameCount = 0;
+          fpsTimer = 0;
+        }
+
+        // تحديث فيزياء الدوران والزوم السلس
+        if (!state.isDragging) {
+          state.rotY += state.velY;
+          state.rotX += state.velX;
+          state.velX *= 0.94;
+          state.velY *= 0.94;
+          if (state.autoRotate) {
+            state.rotY += dt * 0.28 * Math.max(0.25, state.speed);
+          }
+          state.rotX = Math.max(-1.48, Math.min(1.48, state.rotX));
+        }
+        state.distance += (state.targetDistance - state.distance) * 0.12;
+
+        const aspect = fboState.width / fboState.height;
+        const proj = mat4Perspective(Math.PI / 3.4, aspect, 0.1, 40.0);
+        const mv = mat4ModelView(state.rotX, state.rotY, state.distance);
+        const octaves = STRESS_PRESETS[state.stress].octaves;
+
+        // ===== المرحلة 1: رسم المشهد ثلاثي الأبعاد داخل HDR FBO =====
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.sceneFBO);
+        gl.viewport(0, 0, fboState.width, fboState.height);
+        gl.clearColor(0.0, 0.0, 0.0, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        // أ) الكرة ثلاثية الأبعاد
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+
+        gl.useProgram(sphereProg);
+        gl.uniformMatrix4fv(uSphere.mv, false, mv);
+        gl.uniformMatrix4fv(uSphere.proj, false, proj);
+        gl.uniform1f(uSphere.time, animTime);
+        gl.uniform1f(uSphere.morph, state.morph);
+        gl.uniform1i(uSphere.palette, state.palette);
+        gl.uniform1i(uSphere.octaves, octaves);
+        gl.uniform1f(uSphere.chroma, state.chroma);
+        gl.uniform1f(uSphere.wire, state.wireframe ? 1.0 : 0.0);
+        gl.uniform2f(uSphere.pointer, state.pointerNormX, state.pointerNormY);
+
+        gl.bindVertexArray(sphereVAO);
+        gl.drawElements(gl.TRIANGLES, sphereIndexCount, gl.UNSIGNED_INT, 0);
+
+        // ب) الغلاف الجوي المضيء + الجزيئات المدارية (Additive Blending)
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.depthMask(false);
+
+        gl.useProgram(haloProg);
+        gl.uniformMatrix4fv(uHalo.mv, false, mv);
+        gl.uniformMatrix4fv(uHalo.proj, false, proj);
+        gl.uniform1f(uHalo.time, animTime);
+        gl.uniform1i(uHalo.palette, state.palette);
+        gl.drawElements(gl.TRIANGLES, sphereIndexCount, gl.UNSIGNED_INT, 0);
+
+        // ج) حقل الجزيئات
+        gl.disable(gl.CULL_FACE);
+        gl.useProgram(particleProg);
+        gl.uniformMatrix4fv(uPart.mv, false, mv);
+        gl.uniformMatrix4fv(uPart.proj, false, proj);
+        gl.uniform1f(uPart.time, animTime);
+        gl.uniform1f(uPart.dpr, Math.min(window.devicePixelRatio || 1, 2.0) * state.resScale);
+        gl.uniform1i(uPart.palette, state.palette);
+        gl.bindVertexArray(particleVAO);
+        gl.drawArrays(gl.POINTS, 0, particleCount);
+
+        // ===== المرحلة 2: استخراج السطوع وتطبيق Bloom Blur =====
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        gl.bindVertexArray(emptyVAO);
+
+        // Bright pass -> pingFBO
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.pingFBO);
+        gl.viewport(0, 0, fboState.bloomW, fboState.bloomH);
+        gl.useProgram(brightProg);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboState.sceneTex);
+        gl.uniform1i(uBrightScene, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // 4 تمريرات تمويه (2 أفقي + 2 عمودي) لتوهج ناعم وعالي الدقة
+        gl.useProgram(blurProg);
+        gl.uniform1i(uBlurTex, 0);
+        const texelX = 1.6 / fboState.bloomW;
+        const texelY = 1.6 / fboState.bloomH;
+
+        for (let pass = 0; pass < 2; pass++) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.pongFBO);
+          gl.bindTexture(gl.TEXTURE_2D, fboState.pingTex);
+          gl.uniform2f(uBlurDir, texelX * (1 + pass * 0.6), 0.0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.pingFBO);
+          gl.bindTexture(gl.TEXTURE_2D, fboState.pongTex);
+          gl.uniform2f(uBlurDir, 0.0, texelY * (1 + pass * 0.6));
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+
+        // ===== المرحلة 3: الدمج النهائي على الشاشة =====
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(compositeProg);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboState.sceneTex);
+        gl.uniform1i(uComp.scene, 0);
+
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fboState.pingTex);
+        gl.uniform1i(uComp.bloom, 1);
+
+        gl.uniform1f(uComp.strength, state.bloom);
+        gl.uniform1f(uComp.chroma, state.chroma);
+        gl.uniform1f(uComp.time, animTime);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        requestAnimationFrame(render);
+      }
+
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
